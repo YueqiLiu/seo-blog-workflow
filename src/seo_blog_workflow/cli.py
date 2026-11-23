@@ -16,6 +16,9 @@ def main():
     commands.add_parser("status")
     runner = commands.add_parser("run")
     runner.add_argument("--collect", action="store_true")
+    runner.add_argument('--publish', action='store_true')
+    publisher = commands.add_parser('publish')
+    publisher.add_argument('--execute', action='store_true')
     commands.add_parser("check-model")
     commands.add_parser("list-models")
     collector = commands.add_parser("collect")
@@ -42,6 +45,21 @@ def main():
     pr.add_argument("--expected-head")
     args = parser.parse_args()
     config = load_config(args.config)
+    wants_publication = args.command == 'run' and (args.publish or config['publication']['mode'] == 'publish')
+    if wants_publication or (args.command == 'publish' and args.execute):
+        import os
+        from .site_bundle import settings
+        settings(config)
+        if not os.environ.get('BLOG_GITHUB_TOKEN'):
+            parser.exit(1, 'Export BLOG_GITHUB_TOKEN in this terminal before executing publication.\n')
+    if args.command == 'publish':
+        from .publish_pipeline import publish
+        with connect(args.database) as db:
+            result = publish(db, config, execute=args.execute)
+        print(json.dumps(result, indent=2))
+        if result.get('failed'):
+            raise SystemExit(1)
+        return
     if args.command in {'mcp-tools', 'mcp-login', 'mcp-call'}:
         import asyncio
         from .mcp_client import inspect, call
@@ -121,12 +139,15 @@ def main():
         elif args.command == "status":
             result = dict(db.execute("SELECT status,COUNT(*) FROM keywords GROUP BY status").fetchall())
         else:
-            if config["publication"]["mode"] != "draft":
-                raise ValueError("Only draft export is connected in this version; publication adapter pending")
             result = run(db, config)
             if research_report is not None:
                 result['research'] = research_report
+            if args.publish or config['publication']['mode'] == 'publish':
+                from .publish_pipeline import publish
+                result['publication'] = publish(db, config, execute=True)
         print(json.dumps(result, indent=2))
+        if result.get('publication', {}).get('failed'):
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

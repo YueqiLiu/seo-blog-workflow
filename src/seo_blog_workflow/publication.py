@@ -10,7 +10,7 @@ def initialize(db):
     db.commit()
 
 
-def reserve(db, article_id, target, zone, now=None):
+def reserve(db, article_id, target, zone, now=None, receipt=None):
     if type(target) is not int or target < 0:
         raise ValueError("Daily target must be a nonnegative integer")
     now = now or datetime.now(timezone.utc)
@@ -23,12 +23,17 @@ def reserve(db, article_id, target, zone, now=None):
         if existing and existing[0] != 'failed':
             db.commit()
             return False, 'already_' + existing[0]
-        used = db.execute("SELECT COUNT(*) FROM publications WHERE quota_day=? AND status IN ('reserved','delivered','published')", (day,)).fetchone()[0]
+        # Outstanding deliveries keep their slot across midnight. Successful
+        # publications count on the day they were verified, not reserved.
+        used = db.execute("SELECT COUNT(*) FROM publications WHERE status IN ('reserved','delivered')").fetchone()[0]
+        for published in db.execute("SELECT published_at FROM publications WHERE status='published'"):
+            if datetime.fromisoformat(published[0]).astimezone(ZoneInfo(zone)).date().isoformat() == day:
+                used += 1
         if used >= target:
             db.commit()
             return False, 'daily_quota_reached'
-        db.execute("INSERT INTO publications(article_id,quota_day,status,reserved_at) VALUES (?,?,'reserved',?) ON CONFLICT(article_id) DO UPDATE SET quota_day=excluded.quota_day,status='reserved',reserved_at=excluded.reserved_at,receipt=NULL,published_at=NULL",
-                   (article_id, day, now.isoformat()))
+        db.execute("INSERT INTO publications(article_id,quota_day,status,reserved_at,receipt) VALUES (?,?,'reserved',?,?) ON CONFLICT(article_id) DO UPDATE SET quota_day=excluded.quota_day,status='reserved',reserved_at=excluded.reserved_at,receipt=excluded.receipt,published_at=NULL",
+                   (article_id, day, now.isoformat(), receipt))
         db.commit()
         return True, 'reserved'
     except BaseException:
