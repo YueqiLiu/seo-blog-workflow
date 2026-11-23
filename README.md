@@ -317,6 +317,48 @@ exported `BLOG_GITHUB_TOKEN`.
 
 ## Roadmap
 
+### Integrated publication (development branch)
+
+Copy `examples/config.publish.json` to your configuration and edit the repository,
+site origin and paths to match your website. Use one database per website.
+
+```sh
+seo-blog --config config.json publish
+seo-blog --config config.json publish --execute
+seo-blog --config config.json run --collect --publish
+```
+
+`publish` displays a plan without remote writes. Execution requires exported
+`BLOG_GITHUB_TOKEN`. Markdown sites must render the configured content directory
+and serve the asset directory at `asset_url`. The `nextjs-data` adapter targets
+the tested `app/data/blogs.ts` array registry and writes JSON under
+`app/data/generated`; other Next.js layouts need adaptation. Its shared registry
+is delivered sequentially to avoid conflicting concurrent imports.
+
+Repeated executions reconcile existing reservations and PRs before new delivery.
+After manual merge, run the command again to verify deployment. Automatic merge
+is optional through `publication.github.auto_merge=true`. It requires explicit
+successful `required_status_contexts`, a ready PR and an unchanged head commit.
+This currently consumes GitHub commit statuses such as Vercel, rather than
+GitHub Actions check runs. Private repositories need Commit statuses read access
+alongside Contents and Pull requests read/write. Branch protections still apply.
+
+Only a merged PR whose public page includes the expected title, body excerpt and
+cover reference, and whose cover bytes match the delivered image, is counted as
+published. Verification requires server-rendered public HTML on the configured
+HTTPS origin. Client-only pages and redirects to a different origin require an
+adapter. The count uses the first successful verification timestamp in the
+configured timezone. Pending deliveries retain quota across midnight. A closed,
+unmerged PR cancels that article's delivery and frees its slot.
+
+The command advances one reconciliation pass and then exits. Repeat it from an
+external scheduler with persistent SQLite storage and exported credentials.
+No scheduler is installed automatically. Reservations with unknown outcomes are
+retained. Changed branches, stale prepared bases or changed destination settings
+can require manual reconciliation. This new integrated pipeline has mocked
+regression coverage; real automatic merging and deployment verification await
+an end-to-end account test.
+
 - Connect the optional Google Trends adapter.
 - Add editable website-derived product profiles and structured model scoring.
 - Add Supabase migrations, recoverable queue state and publication reservations.

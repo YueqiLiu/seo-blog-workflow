@@ -29,6 +29,11 @@ Reviewed 2026-11-20. Version 0.1.0 is an open-source preview.
 
 ## Not yet implemented or verified
 
+Development PR adds a configured Markdown/Next.js delivery pipeline, optional
+status-gated merging, public page/cover verification and integrated daily quota.
+The regression suite totals 53 tests. These changes await merge and live
+end-to-end validation. The released v0.1.0 feature set remains unchanged.
+
 - Product website fetching and editable derived profiles.
 - Google Trends collection. Live Product Hunt and AISA X/Semrush account tests
   remain pending. Website-specific bundle export still requires adaptation.

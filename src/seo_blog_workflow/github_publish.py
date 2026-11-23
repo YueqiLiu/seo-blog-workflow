@@ -54,7 +54,7 @@ class GitHub:
             raise RuntimeError(f'GitHub HTTP {error.code} at {method} {path}: {detail}; reconcile branch/PR before retry') from None
 
 
-def create_review(client, bundle, branch, base='main', title='Add generated blog article', expected_head=None):
+def create_review(client, bundle, branch, base='main', title='Add generated blog article', expected_head=None, draft=True):
     """A unique branch is required. Existing refs fail closed; never force push."""
     if not branch.startswith('blog/') or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_/.' for c in branch) or '..' in branch:
         raise ValueError('Use a unique blog/... branch')
@@ -88,6 +88,6 @@ def create_review(client, bundle, branch, base='main', title='Add generated blog
     new_tree = client.call('POST','/git/trees',{'base_tree':tree,'tree':blobs})['sha']
     commit = client.call('POST','/git/commits',{'message':title,'tree':new_tree,'parents':[head]})['sha']
     client.call('POST','/git/refs',{'ref':'refs/heads/'+branch,'sha':commit})
-    pr = client.call('POST','/pulls',{'title':title,'head':branch,'base':base,'draft':True,
+    pr = client.call('POST','/pulls',{'title':title,'head':branch,'base':base,'draft':draft,
         'body':'Generated article review. Check factual accuracy, image rendering, links and deployment before merging. This PR does not confirm live publication.'})
     return {'status':'pr_created','pr_url':pr['html_url'],'pr_number':pr['number'],'commit':commit,'branch':branch,'published':False}

@@ -119,13 +119,13 @@ def slug_for(keyword):
 
 
 @contextmanager
-def generation_guard(db):
+def generation_guard(db, stage='generation'):
     """A separate SQLite lock protects model calls while stage commits persist."""
     filename = next(row[2] for row in db.execute('PRAGMA database_list') if row[1] == 'main')
     if not filename:
         yield True
         return
-    lock = sqlite3.connect(filename + '.generation-lock', timeout=0)
+    lock = sqlite3.connect(filename + '.' + stage + '-lock', timeout=0)
     try:
         try:
             lock.execute('BEGIN IMMEDIATE')

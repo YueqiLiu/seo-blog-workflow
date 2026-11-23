@@ -8,6 +8,7 @@ output/
 .DS_Store
 *.sqlite3*
 *.generation-lock*
+*.publication-lock*
 config.json
 .mcp-auth/
 dist/
